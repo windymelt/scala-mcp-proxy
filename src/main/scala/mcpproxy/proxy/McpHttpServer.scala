@@ -8,6 +8,7 @@ import org.http4s.*
 import org.http4s.dsl.io.*
 import org.http4s.ember.server.EmberServerBuilder
 import org.http4s.server.Router
+import org.http4s.server.middleware.CORS
 import org.typelevel.ci.CIString
 import _root_.io.circe.syntax.*
 import _root_.io.circe.Json
@@ -73,12 +74,20 @@ object McpHttpServer {
         )
       )
 
+      // Apply CORS if configured
+      finalApp = config.serverSettings.allowOrigins match {
+        case Some(_) =>
+          CORS.policy.withAllowOriginAll(allRoutes.orNotFound)
+        case None =>
+          allRoutes.orNotFound
+      }
+
       // Build and start the Ember server
       server <- EmberServerBuilder
         .default[IO]
         .withHost(host)
         .withPort(port)
-        .withHttpApp(allRoutes.orNotFound)
+        .withHttpApp(finalApp)
         .withIdleTimeout(600.seconds)
         .build
     } yield server

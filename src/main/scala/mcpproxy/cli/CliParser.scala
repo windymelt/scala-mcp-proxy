@@ -11,7 +11,22 @@ import cats.effect.IO
 object CliParser {
 
   def parse(args: List[String]): IO[AppMode] = {
-    IO.fromEither(parseEither(args))
+    IO.fromEither(parseEither(args)).flatMap {
+      case mode: AppMode.ServerMode =>
+        // Load named-server-config if specified
+        val namedServerConfig = {
+          val (flags, _) = partitionArgs(args)
+          extractStringFlag(flags, "--named-server-config")
+        }
+        namedServerConfig match {
+          case Some(configPath) =>
+            mcpproxy.config.ConfigLoader.loadFromFile(configPath).map { configServers =>
+              mode.copy(namedServers = mode.namedServers ++ configServers)
+            }
+          case None => IO.pure(mode)
+        }
+      case other => IO.pure(other)
+    }
   }
 
   def parseEither(args: List[String]): Either[Throwable, AppMode] = {
