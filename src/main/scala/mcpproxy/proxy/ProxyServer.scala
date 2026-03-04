@@ -1,7 +1,7 @@
 package mcpproxy.proxy
 
 import cats.effect.*
-import cats.effect.std.Queue
+import cats.effect.std.Mutex
 import _root_.io.circe.*
 import _root_.io.circe.syntax.*
 import mcpproxy.jsonrpc.*
@@ -14,50 +14,31 @@ import java.util.concurrent.atomic.AtomicLong
   * Rather than parsing MCP-specific message types, this proxy forwards all
   * JSON-RPC messages transparently. Only `initialize` is handled specially to
   * extract server capabilities and info for re-serving to local clients.
+  *
+  * Communication with the remote process is serialized (send-then-read)
+  * via a Mutex to ensure correct request-response pairing.
   */
 object ProxyServer {
 
-  /** Server capabilities extracted from the remote server's initialize
-    * response.
-    */
   case class RemoteInfo(
       serverName: String,
       initializeResult: Json
   )
 
-  /** Create a proxy that bridges a local transport and a remote transport.
+  /** Create a proxy handler.
     *
-    * Steps:
-    *   1. Send initialize to the remote, capture capabilities
-    *   2. Send notifications/initialized to the remote
-    *   3. Return a handler that proxies all subsequent messages
+    * Sends initialize to the remote synchronously, then returns the handler.
     */
   def create(remote: McpTransport): Resource[IO, ProxyHandler] = {
     for {
-      // Queue for responses coming back from the remote
-      responseQueue <- Resource.eval(Queue.unbounded[IO, JsonRpcMessage])
-      // Start a background fiber that reads remote incoming and routes responses
-      _ <- cats.effect.std.Supervisor[IO].flatMap { supervisor =>
-        Resource.eval(
-          supervisor.supervise(
-            remote.incoming
-              .evalMap(responseQueue.offer)
-              .compile
-              .drain
-          )
-        )
-      }
-      // Initialize the remote server
-      remoteInfo <- Resource.eval(initialize(remote, responseQueue))
-    } yield new ProxyHandler(remote, responseQueue, remoteInfo)
+      mutex <- Resource.eval(Mutex[IO])
+      remoteInfo <- Resource.eval(initialize(remote))
+    } yield new ProxyHandler(remote, mutex, remoteInfo)
   }
 
-  private def initialize(
-      remote: McpTransport,
-      responseQueue: Queue[IO, JsonRpcMessage]
-  ): IO[RemoteInfo] = {
+  private def initialize(remote: McpTransport): IO[RemoteInfo] = {
     for {
-      // Send initialize request
+      _ <- IO(scribe.debug("Sending initialize to remote"))
       _ <- remote.send(
         JsonRpcMessage.request(
           RequestId.NumberId(0),
@@ -74,9 +55,9 @@ object ProxyServer {
           )
         )
       )
-      // Wait for the response
-      response <- waitForResponse(responseQueue, RequestId.NumberId(0))
-      // Extract server name from response
+      _ <- IO(scribe.debug("Waiting for initialize response"))
+      response <- waitForResponse(remote, RequestId.NumberId(0))
+      // Extract server name
       serverName = response match {
         case JsonRpcMessage.Response(_, _, result) =>
           result.hcursor
@@ -94,42 +75,50 @@ object ProxyServer {
       _ <- remote.send(
         JsonRpcMessage.notification("notifications/initialized")
       )
+      _ <- IO(scribe.info(s"Initialized remote server: $serverName"))
     } yield RemoteInfo(serverName, initResult)
   }
 
+  /** Read messages from remote until we get a response matching expectedId.
+    * Notifications are silently discarded.
+    */
   private def waitForResponse(
-      queue: Queue[IO, JsonRpcMessage],
+      remote: McpTransport,
       expectedId: RequestId
   ): IO[JsonRpcMessage] = {
-    queue.take.flatMap {
-      case r: JsonRpcMessage.Response if r.id == expectedId             => IO.pure(r)
-      case e: JsonRpcMessage.ErrorResponse if e.id.contains(expectedId) => IO.pure(e)
-      case _ =>
-        // Not the response we're looking for, keep waiting
-        waitForResponse(queue, expectedId)
+    remote.readOne.flatMap {
+      case r: JsonRpcMessage.Response if r.id == expectedId => IO.pure(r)
+      case e: JsonRpcMessage.ErrorResponse if e.id.contains(expectedId) =>
+        IO.pure(e)
+      case _: JsonRpcMessage.Notification =>
+        // Skip notifications, keep waiting
+        waitForResponse(remote, expectedId)
+      case other =>
+        IO(scribe.debug(s"Skipping unexpected message: $other")) *>
+          waitForResponse(remote, expectedId)
     }
   }
 }
 
-/** Handles incoming JSON-RPC messages by proxying to the remote server. */
+/** Handles incoming JSON-RPC messages by proxying to the remote server.
+  *
+  * All communication with the remote is serialized via a Mutex.
+  */
 class ProxyHandler(
     remote: McpTransport,
-    responseQueue: Queue[IO, JsonRpcMessage],
+    mutex: Mutex[IO],
     val remoteInfo: ProxyServer.RemoteInfo
 ) {
   private val idCounter = new AtomicLong(1)
 
-  /** Handle a JSON-RPC message from the local side.
-    *
-    * @return
-    *   Some(response) for requests, None for notifications
-    */
   def handle(message: JsonRpcMessage): IO[Option[JsonRpcMessage]] = {
     message match {
       case req: JsonRpcMessage.Request =>
         handleRequest(req).map(Some(_))
       case notif: JsonRpcMessage.Notification =>
-        remote.send(notif).as(None)
+        mutex.lock.surround {
+          remote.send(notif)
+        }.as(None)
       case _ =>
         IO.pure(None)
     }
@@ -140,28 +129,30 @@ class ProxyHandler(
   ): IO[JsonRpcMessage] = {
     req.method match {
       case "initialize" =>
-        // Return cached capabilities from the remote
         IO.pure(
           JsonRpcMessage.response(req.id, remoteInfo.initializeResult)
         )
       case _ =>
-        // Forward to remote with a new ID, then remap the response ID
         val remoteId = RequestId.NumberId(idCounter.getAndIncrement())
-        for {
-          _ <- remote.send(req.copy(id = remoteId))
-          response <- waitForResponse(remoteId)
-        } yield remapId(response, req.id)
+        // Serialize: send request, then read response
+        mutex.lock.surround {
+          for {
+            _ <- remote.send(req.copy(id = remoteId))
+            response <- waitForResponse(remoteId)
+          } yield remapId(response, req.id)
+        }
     }
   }
 
   private def waitForResponse(expectedId: RequestId): IO[JsonRpcMessage] = {
-    responseQueue.take.flatMap {
+    remote.readOne.flatMap {
       case r: JsonRpcMessage.Response if r.id == expectedId => IO.pure(r)
       case e: JsonRpcMessage.ErrorResponse if e.id.contains(expectedId) =>
         IO.pure(e)
-      case other =>
-        // Not our response (could be a notification from remote), re-enqueue
-        responseQueue.offer(other) *> waitForResponse(expectedId)
+      case _: JsonRpcMessage.Notification =>
+        waitForResponse(expectedId)
+      case _ =>
+        waitForResponse(expectedId)
     }
   }
 

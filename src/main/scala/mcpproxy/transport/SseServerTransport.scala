@@ -12,7 +12,7 @@ import _root_.io.circe.parser.{decode => jsonDecode}
 import _root_.io.circe.syntax.*
 import mcpproxy.jsonrpc.*
 import mcpproxy.jsonrpc.JsonRpcCodec.given
-import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 /** SSE server transport.
   *
@@ -27,6 +27,14 @@ object SseServerTransport {
       incomingQueue: Queue[IO, JsonRpcMessage],
       outgoingTopic: Topic[IO, Option[SseEvent]]
   )
+
+  private val sessionCounter = new AtomicLong(0)
+
+  def nextSessionId(): String = {
+    val ts = System.currentTimeMillis()
+    val seq = sessionCounter.getAndIncrement()
+    f"$ts%x-$seq%04x"
+  }
 
   def create(basePath: String = ""): Resource[IO, SseServerRoutes] = {
     for {
@@ -45,14 +53,14 @@ class SseServerRoutes(
     HttpRoutes.of[IO] {
       case GET -> Root / "sse" => {
         for {
-          sessionId <- IO(UUID.randomUUID().toString)
+          sessionId <- IO(SseServerTransport.nextSessionId())
           queue <- Queue.unbounded[IO, JsonRpcMessage]
           topic <- Topic[IO, Option[SseEvent]]
           session = SseSession(sessionId, queue, topic)
           _ <- sessions.update(_ + (sessionId -> session))
           endpointEvent = SseEvent(
             Some("endpoint"),
-            s"$basePath/messages/?session_id=$sessionId"
+            s"$basePath/messages?session_id=$sessionId"
           )
           sseStream = Stream.emit(endpointEvent) ++
             topic

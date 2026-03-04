@@ -107,9 +107,11 @@ object McpHttpServer {
   ): Resource[IO, HttpRoutes[IO]] = {
     for {
       // Spawn the stdio process
+      _ <- Resource.eval(IO(scribe.debug("Spawning stdio process")))
       transport <- ProcessSpawner.spawn(params)
-      // Create proxy handler
+      _ <- Resource.eval(IO(scribe.debug("Process spawned, creating proxy handler")))
       handler <- ProxyServer.create(transport)
+      _ <- Resource.eval(IO(scribe.debug("Proxy handler created, setting up routes")))
       // Create SSE server routes
       sseRoutes <- SseServerTransport.create(basePath)
       // Start a fiber that connects SSE sessions to the proxy
