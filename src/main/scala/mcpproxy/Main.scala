@@ -44,7 +44,6 @@ object Main extends IOApp {
   }
 
   private def runServerMode(config: AppMode.ServerMode): IO[Unit] = {
-    // Will be implemented in Phase 4
-    IO(scribe.error("Server mode not yet implemented"))
+    McpHttpServer.run(config)
   }
 }
