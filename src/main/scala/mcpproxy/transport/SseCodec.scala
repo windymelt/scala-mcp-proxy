@@ -11,24 +11,18 @@ case class SseEvent(
 )
 
 /** SSE wire format encoder/decoder as fs2 Pipes. */
-object SseCodec:
+object SseCodec {
 
   /** Parse an SSE text stream into SseEvent values.
     *
     * SSE format: fields separated by newlines, events separated by blank lines.
-    *   event: <type>
-    *   data: <payload>
-    *   id: <id>
-    *   retry: <ms>
-    *   (blank line)
     */
-  def decode[F[_]]: Pipe[F, String, SseEvent] =
+  def decode[F[_]]: Pipe[F, String, SseEvent] = {
     _.through(fs2.text.lines)
       .scan(DecoderState.empty) { (state, line) =>
-        if line.isEmpty then
-          // Blank line = end of event
+        if (line.isEmpty) {
           val data = state.dataLines.mkString("\n")
-          if data.nonEmpty then
+          if (data.nonEmpty) {
             state.copy(
               emitted = Some(
                 SseEvent(
@@ -43,37 +37,32 @@ object SseCodec:
               currentId = None,
               currentRetry = None
             )
-          else state.copy(emitted = None)
-        else if line.startsWith("data: ") then
-          state.copy(
-            dataLines = state.dataLines :+ line.drop(6),
-            emitted = None
-          )
-        else if line.startsWith("data:") then
-          state.copy(
-            dataLines = state.dataLines :+ line.drop(5),
-            emitted = None
-          )
-        else if line.startsWith("event: ") then
+          } else {
+            state.copy(emitted = None)
+          }
+        } else if (line.startsWith("data: ")) {
+          state.copy(dataLines = state.dataLines :+ line.drop(6), emitted = None)
+        } else if (line.startsWith("data:")) {
+          state.copy(dataLines = state.dataLines :+ line.drop(5), emitted = None)
+        } else if (line.startsWith("event: ")) {
           state.copy(currentEvent = Some(line.drop(7)), emitted = None)
-        else if line.startsWith("event:") then
+        } else if (line.startsWith("event:")) {
           state.copy(currentEvent = Some(line.drop(6)), emitted = None)
-        else if line.startsWith("id: ") then
+        } else if (line.startsWith("id: ")) {
           state.copy(currentId = Some(line.drop(4)), emitted = None)
-        else if line.startsWith("id:") then
+        } else if (line.startsWith("id:")) {
           state.copy(currentId = Some(line.drop(3)), emitted = None)
-        else if line.startsWith("retry: ") then
-          state.copy(
-            currentRetry = line.drop(7).toIntOption,
-            emitted = None
-          )
-        else if line.startsWith(":") then
+        } else if (line.startsWith("retry: ")) {
+          state.copy(currentRetry = line.drop(7).toIntOption, emitted = None)
+        } else if (line.startsWith(":")) {
           // Comment line, ignore
           state.copy(emitted = None)
-        else
+        } else {
           state.copy(emitted = None)
+        }
       }
       .collect { case DecoderState(Some(event), _, _, _, _) => event }
+  }
 
   private case class DecoderState(
       emitted: Option[SseEvent],
@@ -83,12 +72,13 @@ object SseCodec:
       currentRetry: Option[Int]
   )
 
-  private object DecoderState:
+  private object DecoderState {
     val empty: DecoderState =
       DecoderState(None, Vector.empty, None, None, None)
+  }
 
   /** Encode SseEvent values to SSE wire format text. */
-  def encode[F[_]]: Pipe[F, SseEvent, String] =
+  def encode[F[_]]: Pipe[F, SseEvent, String] = {
     _.flatMap { event =>
       val parts = Vector.newBuilder[String]
       event.event.foreach(e => parts += s"event: $e\n")
@@ -98,3 +88,5 @@ object SseCodec:
       parts += "\n" // blank line terminator
       Stream.emits(parts.result())
     }
+  }
+}

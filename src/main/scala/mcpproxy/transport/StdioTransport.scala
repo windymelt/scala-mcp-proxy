@@ -12,11 +12,12 @@ import mcpproxy.jsonrpc.JsonRpcCodec.given
   *
   * MCP stdio transport uses newline-delimited JSON messages.
   */
-object StdioTransport:
-  def make: Resource[IO, McpTransport] =
-    for outMutex <- Resource.eval(cats.effect.std.Mutex[IO])
-    yield new McpTransport:
-      val incoming: Stream[IO, JsonRpcMessage] =
+object StdioTransport {
+  def make: Resource[IO, McpTransport] = {
+    for {
+      outMutex <- Resource.eval(cats.effect.std.Mutex[IO])
+    } yield new McpTransport {
+      val incoming: Stream[IO, JsonRpcMessage] = {
         fs2.io
           .stdinUtf8[IO](4096)
           .through(fs2.text.lines)
@@ -28,8 +29,9 @@ object StdioTransport:
               )
             )
           }
+      }
 
-      def send(message: JsonRpcMessage): IO[Unit] =
+      def send(message: JsonRpcMessage): IO[Unit] = {
         outMutex.lock.surround {
           val json = message.asJson.noSpaces + "\n"
           Stream
@@ -39,3 +41,7 @@ object StdioTransport:
             .compile
             .drain
         }
+      }
+    }
+  }
+}

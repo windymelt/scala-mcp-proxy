@@ -3,7 +3,7 @@ package mcpproxy.cli
 /** Application mode ADT. */
 sealed trait AppMode
 
-object AppMode:
+object AppMode {
   /** Client mode: connect to remote SSE/HTTP server, expose via stdio. */
   case class ClientMode(
       url: String,
@@ -18,9 +18,11 @@ object AppMode:
       namedServers: Map[String, StdioServerParams] = Map.empty,
       serverSettings: McpServerSettings = McpServerSettings()
   ) extends AppMode
+}
 
-enum Transport:
+enum Transport {
   case SSE, StreamableHTTP
+}
 
 case class StdioServerParams(
     command: String,

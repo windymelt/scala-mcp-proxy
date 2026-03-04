@@ -7,6 +7,7 @@ lazy val root = project
     name := "mcp-proxy",
     version := "0.1.0",
     scalaVersion := scala3Version,
+    scalacOptions += "-no-indent",
 
     libraryDependencies ++= Seq(
       // cats-effect
