@@ -18,6 +18,13 @@ object AppMode {
       namedServers: Map[String, StdioServerParams] = Map.empty,
       serverSettings: McpServerSettings = McpServerSettings()
   ) extends AppMode
+
+  /** HTTP backend mode: spawn an HTTP server process, connect to its endpoint, expose via stdio. */
+  case class HttpBackendMode(
+      backendUrl: String,
+      serverParams: StdioServerParams,
+      headers: Map[String, String] = Map.empty
+  ) extends AppMode
 }
 
 enum Transport {

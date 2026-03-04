@@ -33,6 +33,33 @@ object CliParser {
     val (flags, positional) = partitionArgs(args)
 
     val headers = extractHeaders(flags)
+    val envVars = extractKeyValuePairs(flags, "-e", "--env")
+
+    // HTTP backend mode takes priority
+    extractStringFlag(flags, "--http-backend") match {
+      case Some(url) =>
+        return positional match {
+          case Nil =>
+            Left(new IllegalArgumentException(
+              "HTTP backend mode requires a command to spawn.\n" +
+                "Usage: mcp-proxy --http-backend <url> <command> [args...]"
+            ))
+          case cmd :: rest =>
+            Right(
+              AppMode.HttpBackendMode(
+                backendUrl = url,
+                serverParams = StdioServerParams(
+                  command = cmd,
+                  args = rest,
+                  env = envVars
+                ),
+                headers = headers
+              )
+            )
+        }
+      case None => // fall through to existing logic
+    }
+
     val transport = extractTransport(flags)
     val host = extractStringFlag(flags, "--host").getOrElse("127.0.0.1")
     val port = extractStringFlag(flags, "--port").flatMap(_.toIntOption).getOrElse(0)
@@ -40,7 +67,6 @@ object CliParser {
     val allowOrigins = extractAllValues(flags, "--allow-origin")
     val namedServers = extractNamedServers(flags)
     val namedServerConfig = extractStringFlag(flags, "--named-server-config")
-    val envVars = extractKeyValuePairs(flags, "-e", "--env")
 
     positional match {
       case Nil if namedServerConfig.isDefined || namedServers.nonEmpty =>
@@ -136,7 +162,7 @@ object CliParser {
     val valuedFlags = Set(
       "-H", "--headers", "--transport", "--host", "--port",
       "-e", "--env", "--named-server", "--named-server-config",
-      "--allow-origin", "--cwd", "--log-level"
+      "--allow-origin", "--cwd", "--log-level", "--http-backend"
     )
     valuedFlags.contains(flag) || flag.startsWith("--") && !flag.contains("=")
   }
