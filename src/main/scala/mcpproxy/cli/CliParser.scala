@@ -87,7 +87,8 @@ object CliParser {
         Left(new IllegalArgumentException(
           "Usage: mcp-proxy <url-or-command> [args...]\n" +
             "  Client mode: mcp-proxy http://server/sse\n" +
-            "  Server mode: mcp-proxy --port=8080 command [args...]"
+            "  Server mode: mcp-proxy --port=8080 command [args...]\n" +
+            "  HTTP backend: mcp-proxy --http-backend <url> <command> [args...]"
         ))
       case urlOrCmd :: rest =>
         if (urlOrCmd.startsWith("http://") || urlOrCmd.startsWith("https://")) {
