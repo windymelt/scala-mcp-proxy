@@ -4,8 +4,8 @@ lazy val root = project
   .in(file("."))
   .enablePlugins(ScalaNativePlugin)
   .settings(
-    name := "mcp-proxy",
-    version := "0.1.0",
+    name         := "mcp-proxy",
+    version      := "0.1.0",
     scalaVersion := scala3Version,
     scalacOptions += "-no-indent",
 
@@ -47,6 +47,6 @@ lazy val root = project
       "com.outr" %%% "scribe" % "3.17.0",
 
       // Test
-      "org.typelevel" %%% "munit-cats-effect" % "2.2.0-RC1" % Test,
-    ),
+      "org.typelevel" %%% "munit-cats-effect" % "2.2.0-RC1" % Test
+    )
   )

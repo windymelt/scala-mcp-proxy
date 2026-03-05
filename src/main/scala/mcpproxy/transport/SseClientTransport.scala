@@ -29,10 +29,10 @@ object SseClientTransport {
       client: Client[IO]
   ): Resource[IO, McpTransport] = {
     for {
-      endpointRef <- Resource.eval(Ref[IO].of(Option.empty[Uri]))
+      endpointRef   <- Resource.eval(Ref[IO].of(Option.empty[Uri]))
       incomingQueue <- Resource.eval(Queue.unbounded[IO, JsonRpcMessage])
-      sendMutex <- Resource.eval(Mutex[IO])
-      baseUri <- Resource.eval(
+      sendMutex     <- Resource.eval(Mutex[IO])
+      baseUri       <- Resource.eval(
         IO.fromEither(
           Uri
             .fromString(url)
@@ -44,7 +44,13 @@ object SseClientTransport {
       _ <- cats.effect.std.Supervisor[IO].flatMap { supervisor =>
         Resource.eval(
           supervisor.supervise(
-            consumeSseStream(client, baseUri, headers, endpointRef, incomingQueue)
+            consumeSseStream(
+              client,
+              baseUri,
+              headers,
+              endpointRef,
+              incomingQueue
+            )
           )
         )
       }
@@ -61,9 +67,9 @@ object SseClientTransport {
               uri = endpoint,
               headers = Headers(
                 Header.Raw(CIString("Content-Type"), "application/json") ::
-                  headers
-                    .map { case (k, v) => Header.Raw(CIString(k), v) }
-                    .toList
+                  headers.map { case (k, v) =>
+                    Header.Raw(CIString(k), v)
+                  }.toList
               )
             ).withEntity(message.asJson.noSpaces)
             client.expect[String](request).void
@@ -101,8 +107,11 @@ object SseClientTransport {
               case Some("message") | None =>
                 jsonDecode[JsonRpcMessage](event.data) match {
                   case Right(msg) => queue.offer(msg)
-                  case Left(err) =>
-                    IO(scribe.warn(s"Failed to parse SSE message: ${err.getMessage}"))
+                  case Left(err)  =>
+                    IO(
+                      scribe
+                        .warn(s"Failed to parse SSE message: ${err.getMessage}")
+                    )
                 }
               case Some(other) =>
                 IO(scribe.debug(s"Ignoring SSE event type: $other"))
@@ -126,7 +135,7 @@ object SseClientTransport {
   private def waitForEndpoint(ref: Ref[IO, Option[Uri]]): IO[Uri] = {
     ref.get.flatMap {
       case Some(uri) => IO.pure(uri)
-      case None =>
+      case None      =>
         IO.sleep(50.millis) *> waitForEndpoint(ref)
     }
   }

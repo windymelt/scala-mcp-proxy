@@ -4,6 +4,7 @@ package mcpproxy.cli
 sealed trait AppMode
 
 object AppMode {
+
   /** Client mode: connect to remote SSE/HTTP server, expose via stdio. */
   case class ClientMode(
       url: String,
@@ -19,7 +20,9 @@ object AppMode {
       serverSettings: McpServerSettings = McpServerSettings()
   ) extends AppMode
 
-  /** HTTP backend mode: spawn an HTTP server process, connect to its endpoint, expose via stdio. */
+  /** HTTP backend mode: spawn an HTTP server process, connect to its endpoint,
+    * expose via stdio.
+    */
   case class HttpBackendMode(
       backendUrl: String,
       serverParams: StdioServerParams,

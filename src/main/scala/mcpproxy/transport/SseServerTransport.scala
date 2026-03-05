@@ -31,7 +31,7 @@ object SseServerTransport {
   private val sessionCounter = new AtomicLong(0)
 
   def nextSessionId(): String = {
-    val ts = System.currentTimeMillis()
+    val ts  = System.currentTimeMillis()
     val seq = sessionCounter.getAndIncrement()
     f"$ts%x-$seq%04x"
   }
@@ -54,8 +54,8 @@ class SseServerRoutes(
       case GET -> Root / "sse" => {
         for {
           sessionId <- IO(SseServerTransport.nextSessionId())
-          queue <- Queue.unbounded[IO, JsonRpcMessage]
-          topic <- Topic[IO, Option[SseEvent]]
+          queue     <- Queue.unbounded[IO, JsonRpcMessage]
+          topic     <- Topic[IO, Option[SseEvent]]
           session = SseSession(sessionId, queue, topic)
           _ <- sessions.update(_ + (sessionId -> session))
           endpointEvent = SseEvent(

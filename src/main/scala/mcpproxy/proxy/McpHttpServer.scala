@@ -29,8 +29,9 @@ object McpHttpServer {
       }
 
       // Build routes for named servers
-      namedRoutes <- config.namedServers.toList.traverse { case (name, params) =>
-        buildServerRoutes(params, s"/servers/$name").map(name -> _)
+      namedRoutes <- config.namedServers.toList.traverse {
+        case (name, params) =>
+          buildServerRoutes(params, s"/servers/$name").map(name -> _)
       }
 
       // Status endpoint
@@ -39,10 +40,12 @@ object McpHttpServer {
           val serverNames = config.defaultServer.map(_ => "default").toList ++
             config.namedServers.keys.toList
           Ok(
-            Json.obj(
-              "status" := "running",
-              "servers" := serverNames
-            ).noSpaces
+            Json
+              .obj(
+                "status"  := "running",
+                "servers" := serverNames
+              )
+              .noSpaces
           ).map(
             _.withContentType(
               headers.`Content-Type`(MediaType.application.json)
@@ -53,7 +56,7 @@ object McpHttpServer {
 
       // Combine all routes
       allRoutes = {
-        val base = statusRoute
+        val base        = statusRoute
         val withDefault = defaultRoutes.fold(base) { routes =>
           base <+> routes
         }
@@ -94,8 +97,14 @@ object McpHttpServer {
 
     serverResource.use { server =>
       val addr = server.address
-      IO(scribe.info(s"MCP proxy server listening on http://${addr.host}:${addr.port}")) *>
-        IO(scribe.info(s"SSE endpoint: http://${addr.host}:${addr.port}/sse")) *>
+      IO(
+        scribe.info(
+          s"MCP proxy server listening on http://${addr.host}:${addr.port}"
+        )
+      ) *>
+        IO(
+          scribe.info(s"SSE endpoint: http://${addr.host}:${addr.port}/sse")
+        ) *>
         IO.never
     }
   }
@@ -107,11 +116,15 @@ object McpHttpServer {
   ): Resource[IO, HttpRoutes[IO]] = {
     for {
       // Spawn the stdio process
-      _ <- Resource.eval(IO(scribe.debug("Spawning stdio process")))
+      _         <- Resource.eval(IO(scribe.debug("Spawning stdio process")))
       transport <- ProcessSpawner.spawn(params)
-      _ <- Resource.eval(IO(scribe.debug("Process spawned, creating proxy handler")))
+      _         <- Resource.eval(
+        IO(scribe.debug("Process spawned, creating proxy handler"))
+      )
       handler <- ProxyServer.create(transport)
-      _ <- Resource.eval(IO(scribe.debug("Proxy handler created, setting up routes")))
+      _       <- Resource.eval(
+        IO(scribe.debug("Proxy handler created, setting up routes"))
+      )
       // Create SSE server routes
       sseRoutes <- SseServerTransport.create(basePath)
       // Start a fiber that connects SSE sessions to the proxy

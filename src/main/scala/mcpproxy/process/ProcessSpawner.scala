@@ -23,7 +23,7 @@ object ProcessSpawner {
       .withExtraEnv(params.env)
 
     for {
-      process <- builder.spawn[IO]
+      process    <- builder.spawn[IO]
       stdinQueue <- Resource.eval(Queue.unbounded[IO, String])
       // Background fiber: drains queue and writes to process stdin
       _ <- cats.effect.std.Supervisor[IO].flatMap { supervisor =>
@@ -40,7 +40,7 @@ object ProcessSpawner {
       }
       // Background fiber: reads process stdout into a queue
       readQueue <- Resource.eval(Queue.unbounded[IO, JsonRpcMessage])
-      _ <- cats.effect.std.Supervisor[IO].flatMap { supervisor =>
+      _         <- cats.effect.std.Supervisor[IO].flatMap { supervisor =>
         Resource.eval(
           supervisor.supervise(
             process.stdout

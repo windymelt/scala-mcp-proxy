@@ -20,8 +20,9 @@ object CliParser {
         }
         namedServerConfig match {
           case Some(configPath) =>
-            mcpproxy.config.ConfigLoader.loadFromFile(configPath).map { configServers =>
-              mode.copy(namedServers = mode.namedServers ++ configServers)
+            mcpproxy.config.ConfigLoader.loadFromFile(configPath).map {
+              configServers =>
+                mode.copy(namedServers = mode.namedServers ++ configServers)
             }
           case None => IO.pure(mode)
         }
@@ -40,10 +41,12 @@ object CliParser {
       case Some(url) =>
         return positional match {
           case Nil =>
-            Left(new IllegalArgumentException(
-              "HTTP backend mode requires a command to spawn.\n" +
-                "Usage: mcp-proxy --http-backend <url> <command> [args...]"
-            ))
+            Left(
+              new IllegalArgumentException(
+                "HTTP backend mode requires a command to spawn.\n" +
+                  "Usage: mcp-proxy --http-backend <url> <command> [args...]"
+              )
+            )
           case cmd :: rest =>
             Right(
               AppMode.HttpBackendMode(
@@ -61,11 +64,12 @@ object CliParser {
     }
 
     val transport = extractTransport(flags)
-    val host = extractStringFlag(flags, "--host").getOrElse("127.0.0.1")
-    val port = extractStringFlag(flags, "--port").flatMap(_.toIntOption).getOrElse(0)
-    val stateless = flags.contains("--stateless")
-    val allowOrigins = extractAllValues(flags, "--allow-origin")
-    val namedServers = extractNamedServers(flags)
+    val host      = extractStringFlag(flags, "--host").getOrElse("127.0.0.1")
+    val port      =
+      extractStringFlag(flags, "--port").flatMap(_.toIntOption).getOrElse(0)
+    val stateless         = flags.contains("--stateless")
+    val allowOrigins      = extractAllValues(flags, "--allow-origin")
+    val namedServers      = extractNamedServers(flags)
     val namedServerConfig = extractStringFlag(flags, "--named-server-config")
 
     positional match {
@@ -79,17 +83,20 @@ object CliParser {
               host = host,
               port = port,
               stateless = stateless,
-              allowOrigins = if (allowOrigins.isEmpty) None else Some(allowOrigins)
+              allowOrigins =
+                if (allowOrigins.isEmpty) None else Some(allowOrigins)
             )
           )
         )
       case Nil =>
-        Left(new IllegalArgumentException(
-          "Usage: mcp-proxy <url-or-command> [args...]\n" +
-            "  Client mode: mcp-proxy http://server/sse\n" +
-            "  Server mode: mcp-proxy --port=8080 command [args...]\n" +
-            "  HTTP backend: mcp-proxy --http-backend <url> <command> [args...]"
-        ))
+        Left(
+          new IllegalArgumentException(
+            "Usage: mcp-proxy <url-or-command> [args...]\n" +
+              "  Client mode: mcp-proxy http://server/sse\n" +
+              "  Server mode: mcp-proxy --port=8080 command [args...]\n" +
+              "  HTTP backend: mcp-proxy --http-backend <url> <command> [args...]"
+          )
+        )
       case urlOrCmd :: rest =>
         if (urlOrCmd.startsWith("http://") || urlOrCmd.startsWith("https://")) {
           // Client mode
@@ -116,7 +123,8 @@ object CliParser {
                 host = host,
                 port = port,
                 stateless = stateless,
-                allowOrigins = if (allowOrigins.isEmpty) None else Some(allowOrigins)
+                allowOrigins =
+                  if (allowOrigins.isEmpty) None else Some(allowOrigins)
               )
             )
           )
@@ -127,23 +135,29 @@ object CliParser {
   /** Partition args into flags (starting with -) and positional args.
     * Everything after "--" is positional.
     */
-  private def partitionArgs(args: List[String]): (List[String], List[String]) = {
+  private def partitionArgs(
+      args: List[String]
+  ): (List[String], List[String]) = {
     val dashDashIdx = args.indexOf("--")
     if (dashDashIdx >= 0) {
       val (before, after) = args.splitAt(dashDashIdx)
-      val (flags, pos) = before.partition(_.startsWith("-"))
+      val (flags, pos)    = before.partition(_.startsWith("-"))
       (flags, pos ++ after.drop(1))
     } else {
       // Flags with values (--flag value) need to be kept together
-      val result = scala.collection.mutable.ListBuffer.empty[String]
+      val result     = scala.collection.mutable.ListBuffer.empty[String]
       val positional = scala.collection.mutable.ListBuffer.empty[String]
-      var i = 0
+      var i          = 0
       while (i < args.length) {
         val arg = args(i)
         if (arg.startsWith("-")) {
           result += arg
           // Check if next arg is a value for this flag
-          if (needsValue(arg) && i + 1 < args.length && !args(i + 1).startsWith("-")) {
+          if (
+            needsValue(arg) && i + 1 < args.length && !args(i + 1).startsWith(
+              "-"
+            )
+          ) {
             i += 1
             result += args(i)
           }
@@ -161,9 +175,19 @@ object CliParser {
 
   private def needsValue(flag: String): Boolean = {
     val valuedFlags = Set(
-      "-H", "--headers", "--transport", "--host", "--port",
-      "-e", "--env", "--named-server", "--named-server-config",
-      "--allow-origin", "--cwd", "--log-level", "--http-backend"
+      "-H",
+      "--headers",
+      "--transport",
+      "--host",
+      "--port",
+      "-e",
+      "--env",
+      "--named-server",
+      "--named-server-config",
+      "--allow-origin",
+      "--cwd",
+      "--log-level",
+      "--http-backend"
     )
     valuedFlags.contains(flag) || flag.startsWith("--") && !flag.contains("=")
   }
@@ -179,7 +203,10 @@ object CliParser {
     }
   }
 
-  private def extractStringFlag(flags: List[String], name: String): Option[String] = {
+  private def extractStringFlag(
+      flags: List[String],
+      name: String
+  ): Option[String] = {
     val idx = flags.indexOf(name)
     if (idx >= 0 && idx + 1 < flags.length) {
       Some(flags(idx + 1))
@@ -195,9 +222,11 @@ object CliParser {
       longFlag: String
   ): Map[String, String] = {
     val pairs = scala.collection.mutable.Map.empty[String, String]
-    var i = 0
+    var i     = 0
     while (i < flags.length) {
-      if ((flags(i) == shortFlag || flags(i) == longFlag) && i + 2 < flags.length) {
+      if (
+        (flags(i) == shortFlag || flags(i) == longFlag) && i + 2 < flags.length
+      ) {
         pairs += (flags(i + 1) -> flags(i + 2))
         i += 3
       } else {
@@ -207,9 +236,12 @@ object CliParser {
     pairs.toMap
   }
 
-  private def extractAllValues(flags: List[String], name: String): List[String] = {
+  private def extractAllValues(
+      flags: List[String],
+      name: String
+  ): List[String] = {
     val values = scala.collection.mutable.ListBuffer.empty[String]
-    var i = 0
+    var i      = 0
     while (i < flags.length) {
       if (flags(i) == name && i + 1 < flags.length) {
         values += flags(i + 1)
@@ -221,17 +253,22 @@ object CliParser {
     values.toList
   }
 
-  private def extractNamedServers(flags: List[String]): Map[String, StdioServerParams] = {
+  private def extractNamedServers(
+      flags: List[String]
+  ): Map[String, StdioServerParams] = {
     val servers = scala.collection.mutable.Map.empty[String, StdioServerParams]
-    var i = 0
+    var i       = 0
     while (i < flags.length) {
       if (flags(i) == "--named-server" && i + 2 < flags.length) {
-        val name = flags(i + 1)
+        val name   = flags(i + 1)
         val cmdStr = flags(i + 2)
-        val parts = cmdStr.split("\\s+").toList
+        val parts  = cmdStr.split("\\s+").toList
         parts match {
           case cmd :: cmdArgs =>
-            servers += (name -> StdioServerParams(command = cmd, args = cmdArgs))
+            servers += (name -> StdioServerParams(
+              command = cmd,
+              args = cmdArgs
+            ))
           case _ => ()
         }
         i += 3

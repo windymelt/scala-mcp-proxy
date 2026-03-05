@@ -14,7 +14,7 @@ class JsonRpcCodecTest extends CatsEffectSuite {
       "tools/list",
       Some(Json.obj("cursor" := "abc"))
     )
-    val json = (req: JsonRpcMessage).asJson
+    val json    = (req: JsonRpcMessage).asJson
     val decoded = json.as[JsonRpcMessage]
     assertEquals(decoded, Right(req: JsonRpcMessage))
   }
@@ -24,7 +24,7 @@ class JsonRpcCodecTest extends CatsEffectSuite {
       "notifications/initialized",
       Some(Json.obj("key" := "value"))
     )
-    val json = (notif: JsonRpcMessage).asJson
+    val json    = (notif: JsonRpcMessage).asJson
     val decoded = json.as[JsonRpcMessage]
     assertEquals(decoded, Right(notif: JsonRpcMessage))
   }
@@ -34,7 +34,7 @@ class JsonRpcCodecTest extends CatsEffectSuite {
       RequestId.NumberId(42),
       Json.obj("tools" := Json.arr())
     )
-    val json = (resp: JsonRpcMessage).asJson
+    val json    = (resp: JsonRpcMessage).asJson
     val decoded = json.as[JsonRpcMessage]
     assertEquals(decoded, Right(resp: JsonRpcMessage))
   }
@@ -44,27 +44,27 @@ class JsonRpcCodecTest extends CatsEffectSuite {
       Some(RequestId.NumberId(5)),
       JsonRpcError(-32600, "Invalid Request")
     )
-    val json = (err: JsonRpcMessage).asJson
+    val json    = (err: JsonRpcMessage).asJson
     val decoded = json.as[JsonRpcMessage]
     assertEquals(decoded, Right(err: JsonRpcMessage))
   }
 
   test("RequestId: NumberId roundtrip") {
-    val id = RequestId.NumberId(123)
+    val id   = RequestId.NumberId(123)
     val json = id.asJson
     assertEquals(json, Json.fromLong(123))
     assertEquals(json.as[RequestId], Right(id))
   }
 
   test("RequestId: StringId roundtrip") {
-    val id = RequestId.StringId("req-abc")
+    val id   = RequestId.StringId("req-abc")
     val json = id.asJson
     assertEquals(json, Json.fromString("req-abc"))
     assertEquals(json.as[RequestId], Right(id))
   }
 
   test("Request without params") {
-    val req = JsonRpcMessage.request(RequestId.NumberId(1), "ping")
+    val req  = JsonRpcMessage.request(RequestId.NumberId(1), "ping")
     val json = (req: JsonRpcMessage).asJson
     // params should not appear in JSON
     assert(json.hcursor.downField("params").focus.isEmpty)

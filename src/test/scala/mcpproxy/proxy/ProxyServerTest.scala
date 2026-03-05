@@ -13,9 +13,9 @@ import mcpproxy.transport.McpTransport
 
 class ProxyServerTest extends CatsEffectSuite {
 
-  /** Queue-based mock transport.
-    * inQ: messages the handler reads (simulated remote responses).
-    * sentQ: messages the handler sends (captured for assertions).
+  /** Queue-based mock transport. inQ: messages the handler reads (simulated
+    * remote responses). sentQ: messages the handler sends (captured for
+    * assertions).
     */
   private class MockTransport(
       val inQ: Queue[IO, JsonRpcMessage],
@@ -33,16 +33,16 @@ class ProxyServerTest extends CatsEffectSuite {
       incomingMessages: List[JsonRpcMessage]
   ): IO[MockTransport] =
     for {
-      inQ <- Queue.unbounded[IO, JsonRpcMessage]
+      inQ   <- Queue.unbounded[IO, JsonRpcMessage]
       sentQ <- Queue.unbounded[IO, JsonRpcMessage]
-      _ <- incomingMessages.traverse_(inQ.offer)
+      _     <- incomingMessages.traverse_(inQ.offer)
     } yield new MockTransport(inQ, sentQ)
 
   private val initializeResult = Json.obj(
     "protocolVersion" := "2024-11-05",
-    "capabilities" := Json.obj(),
-    "serverInfo" := Json.obj(
-      "name" := "test-server",
+    "capabilities"    := Json.obj(),
+    "serverInfo"      := Json.obj(
+      "name"    := "test-server",
       "version" := "1.0"
     )
   )
@@ -57,9 +57,11 @@ class ProxyServerTest extends CatsEffectSuite {
       ProxyServer.create(mock).use { handler =>
         for {
           _ <- IO(assertEquals(handler.remoteInfo.serverName, "test-server"))
-          _ <- IO(assertEquals(handler.remoteInfo.initializeResult, initializeResult))
+          _ <- IO(
+            assertEquals(handler.remoteInfo.initializeResult, initializeResult)
+          )
           sent1 <- mock.sentQ.take
-          _ <- IO {
+          _     <- IO {
             sent1 match {
               case r: JsonRpcMessage.Request =>
                 assertEquals(r.method, "initialize")
@@ -67,7 +69,7 @@ class ProxyServerTest extends CatsEffectSuite {
             }
           }
           sent2 <- mock.sentQ.take
-          _ <- IO {
+          _     <- IO {
             sent2 match {
               case n: JsonRpcMessage.Notification =>
                 assertEquals(n.method, "notifications/initialized")
@@ -107,7 +109,7 @@ class ProxyServerTest extends CatsEffectSuite {
             "tools/list"
           )
           result <- handler.handle(clientReq)
-          _ <- fiber.join
+          _      <- fiber.join
         } yield {
           assert(result.isDefined)
           result.get match {
@@ -164,7 +166,7 @@ class ProxyServerTest extends CatsEffectSuite {
           _ <- mock.sentQ.take // drain initialized
           notif = JsonRpcMessage.notification("notifications/progress")
           result <- handler.handle(notif)
-          sent <- mock.sentQ.take
+          sent   <- mock.sentQ.take
         } yield {
           assertEquals(result, None)
           sent match {

@@ -8,7 +8,8 @@ class SseCodecTest extends CatsEffectSuite {
 
   /** Feed lines joined by newlines into the SSE decoder. */
   private def decodeLines(lines: String*): IO[List[SseEvent]] =
-    Stream.emit(lines.mkString("\n"))
+    Stream
+      .emit(lines.mkString("\n"))
       .through(SseCodec.decode[IO])
       .compile
       .toList
@@ -40,9 +41,12 @@ class SseCodecTest extends CatsEffectSuite {
 
   test("Multiple consecutive events") {
     decodeLines(
-      "data: first", "",
-      "data: second", "",
-      "data: third", ""
+      "data: first",
+      "",
+      "data: second",
+      "",
+      "data: third",
+      ""
     ).map { events =>
       assertEquals(events.length, 3)
       assertEquals(events.map(_.data), List("first", "second", "third"))
@@ -66,7 +70,8 @@ class SseCodecTest extends CatsEffectSuite {
       data = "hello",
       id = Some("1")
     )
-    Stream.emit(original)
+    Stream
+      .emit(original)
       .through(SseCodec.encode[IO])
       .through(SseCodec.decode[IO])
       .compile

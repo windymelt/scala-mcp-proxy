@@ -27,9 +27,9 @@ object StreamableHttpClientTransport {
   ): Resource[IO, McpTransport] = {
     for {
       incomingQueue <- Resource.eval(Queue.unbounded[IO, JsonRpcMessage])
-      sendMutex <- Resource.eval(Mutex[IO])
-      sessionIdRef <- Resource.eval(Ref.of[IO, Option[String]](None))
-      baseUri <- Resource.eval(
+      sendMutex     <- Resource.eval(Mutex[IO])
+      sessionIdRef  <- Resource.eval(Ref.of[IO, Option[String]](None))
+      baseUri       <- Resource.eval(
         IO.fromEither(
           Uri
             .fromString(url)
@@ -46,9 +46,9 @@ object StreamableHttpClientTransport {
         sendMutex.lock.surround {
           for {
             sessionId <- sessionIdRef.get
-            sessionHeaders = sessionId.map(id =>
-              Header.Raw(CIString("Mcp-Session-Id"), id)
-            ).toList
+            sessionHeaders = sessionId
+              .map(id => Header.Raw(CIString("Mcp-Session-Id"), id))
+              .toList
             request = Request[IO](
               method = Method.POST,
               uri = baseUri,
@@ -59,9 +59,9 @@ object StreamableHttpClientTransport {
                     "application/json, text/event-stream"
                   ) ::
                   sessionHeaders :::
-                  headers
-                    .map { case (k, v) => Header.Raw(CIString(k), v) }
-                    .toList
+                  headers.map { case (k, v) =>
+                    Header.Raw(CIString(k), v)
+                  }.toList
               )
             ).withEntity(message.asJson.noSpaces)
             _ <- client
@@ -72,7 +72,7 @@ object StreamableHttpClientTransport {
                   .map(_.head.value)
                 val saveSession = newSessionId match {
                   case Some(id) => sessionIdRef.set(Some(id))
-                  case None => IO.unit
+                  case None     => IO.unit
                 }
                 saveSession *> {
                   if (response.status == Status.Accepted) {
@@ -81,7 +81,8 @@ object StreamableHttpClientTransport {
                     val contentType =
                       response.headers.get[`Content-Type`].map(_.mediaType)
                     contentType match {
-                      case Some(mediaType) if mediaType.mainType == "text" && mediaType.subType == "event-stream" =>
+                      case Some(mediaType)
+                          if mediaType.mainType == "text" && mediaType.subType == "event-stream" =>
                         // SSE response: parse events
                         response.body
                           .through(fs2.text.utf8.decode)
@@ -89,8 +90,12 @@ object StreamableHttpClientTransport {
                           .evalMap { event =>
                             jsonDecode[JsonRpcMessage](event.data) match {
                               case Right(msg) => incomingQueue.offer(msg)
-                              case Left(err) =>
-                                IO(scribe.warn(s"Failed to parse SSE response: ${err.getMessage}"))
+                              case Left(err)  =>
+                                IO(
+                                  scribe.warn(
+                                    s"Failed to parse SSE response: ${err.getMessage}"
+                                  )
+                                )
                             }
                           }
                           .compile
@@ -100,8 +105,12 @@ object StreamableHttpClientTransport {
                         response.as[String].flatMap { body =>
                           jsonDecode[JsonRpcMessage](body) match {
                             case Right(msg) => incomingQueue.offer(msg)
-                            case Left(err) =>
-                              IO(scribe.warn(s"Failed to parse JSON response: ${err.getMessage}"))
+                            case Left(err)  =>
+                              IO(
+                                scribe.warn(
+                                  s"Failed to parse JSON response: ${err.getMessage}"
+                                )
+                              )
                           }
                         }
                     }

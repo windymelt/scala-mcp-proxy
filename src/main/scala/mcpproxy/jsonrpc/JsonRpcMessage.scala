@@ -19,6 +19,7 @@ case class JsonRpcError(
 sealed trait JsonRpcMessage
 
 object JsonRpcMessage {
+
   /** Request: has id and method. */
   case class Request(
       jsonrpc: String,
@@ -48,11 +49,18 @@ object JsonRpcMessage {
       error: JsonRpcError
   ) extends JsonRpcMessage
 
-  def request(id: RequestId, method: String, params: Option[Json] = None): Request = {
+  def request(
+      id: RequestId,
+      method: String,
+      params: Option[Json] = None
+  ): Request = {
     Request("2.0", id, method, params)
   }
 
-  def notification(method: String, params: Option[Json] = None): Notification = {
+  def notification(
+      method: String,
+      params: Option[Json] = None
+  ): Notification = {
     Notification("2.0", method, params)
   }
 
@@ -60,7 +68,10 @@ object JsonRpcMessage {
     Response("2.0", id, result)
   }
 
-  def errorResponse(id: Option[RequestId], error: JsonRpcError): ErrorResponse = {
+  def errorResponse(
+      id: Option[RequestId],
+      error: JsonRpcError
+  ): ErrorResponse = {
     ErrorResponse("2.0", id, error)
   }
 }

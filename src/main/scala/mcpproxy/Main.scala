@@ -15,11 +15,14 @@ import scala.concurrent.duration.*
 object Main extends IOApp {
 
   def run(args: List[String]): IO[ExitCode] = {
-    CliParser.parse(args).flatMap {
-      case mode: AppMode.ClientMode      => runClientMode(mode)
-      case mode: AppMode.ServerMode      => runServerMode(mode)
-      case mode: AppMode.HttpBackendMode => runHttpBackendMode(mode)
-    }.as(ExitCode.Success)
+    CliParser
+      .parse(args)
+      .flatMap {
+        case mode: AppMode.ClientMode      => runClientMode(mode)
+        case mode: AppMode.ServerMode      => runServerMode(mode)
+        case mode: AppMode.HttpBackendMode => runHttpBackendMode(mode)
+      }
+      .as(ExitCode.Success)
       .handleErrorWith { err =>
         IO(scribe.error(s"Fatal error: ${err.getMessage}")).as(ExitCode.Error)
       }
@@ -27,19 +30,27 @@ object Main extends IOApp {
 
   private def runClientMode(config: AppMode.ClientMode): IO[Unit] = {
     val resources = for {
-      httpClient <- EmberClientBuilder.default[IO].build
+      httpClient      <- EmberClientBuilder.default[IO].build
       remoteTransport <- config.transport match {
         case Transport.SSE =>
           SseClientTransport.connect(config.url, config.headers, httpClient)
         case Transport.StreamableHTTP =>
-          StreamableHttpClientTransport.connect(config.url, config.headers, httpClient)
+          StreamableHttpClientTransport.connect(
+            config.url,
+            config.headers,
+            httpClient
+          )
       }
-      handler <- ProxyServer.create(remoteTransport)
+      handler        <- ProxyServer.create(remoteTransport)
       stdioTransport <- StdioTransport.make
     } yield (stdioTransport, handler)
 
     resources.use { case (stdio, handler) =>
-      IO(scribe.info(s"Connected to remote MCP server: ${handler.remoteInfo.serverName}")) *>
+      IO(
+        scribe.info(
+          s"Connected to remote MCP server: ${handler.remoteInfo.serverName}"
+        )
+      ) *>
         stdio.incoming
           .evalMap(handler.handle)
           .collect { case Some(response) => response }
@@ -80,7 +91,7 @@ object Main extends IOApp {
       process: fs2.io.process.Process[IO]
   ): IO[Unit] = {
     val probeUri = Uri.unsafeFromString(url)
-    val probe = Request[IO](method = Method.GET, uri = probeUri)
+    val probe    = Request[IO](method = Method.GET, uri = probeUri)
 
     val poll: IO[Unit] = {
       def attempt: IO[Unit] =
@@ -96,9 +107,11 @@ object Main extends IOApp {
 
     val processExited: IO[Unit] =
       process.exitValue.flatMap { code =>
-        IO.raiseError(new RuntimeException(
-          s"Backend process exited with code $code before becoming ready"
-        ))
+        IO.raiseError(
+          new RuntimeException(
+            s"Backend process exited with code $code before becoming ready"
+          )
+        )
       }
 
     IO.race(
@@ -112,20 +125,24 @@ object Main extends IOApp {
 
   private def runHttpBackendMode(config: AppMode.HttpBackendMode): IO[Unit] = {
     val resources = for {
-      process <- spawnBackendProcess(config.serverParams)
+      process    <- spawnBackendProcess(config.serverParams)
       httpClient <- EmberClientBuilder.default[IO].build
-      _ <- Resource.eval(waitForBackendReady(config.backendUrl, httpClient, process))
+      _          <- Resource.eval(
+        waitForBackendReady(config.backendUrl, httpClient, process)
+      )
       remoteTransport <- StreamableHttpClientTransport.connect(
         config.backendUrl,
         config.headers,
         httpClient
       )
-      handler <- ProxyServer.create(remoteTransport)
+      handler        <- ProxyServer.create(remoteTransport)
       stdioTransport <- StdioTransport.make
     } yield (stdioTransport, handler)
 
     resources.use { case (stdio, handler) =>
-      IO(scribe.info(s"HTTP backend connected: ${handler.remoteInfo.serverName}")) *>
+      IO(
+        scribe.info(s"HTTP backend connected: ${handler.remoteInfo.serverName}")
+      ) *>
         stdio.incoming
           .evalMap(handler.handle)
           .collect { case Some(response) => response }

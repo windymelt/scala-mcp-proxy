@@ -15,8 +15,8 @@ import java.util.concurrent.atomic.AtomicLong
   * JSON-RPC messages transparently. Only `initialize` is handled specially to
   * extract server capabilities and info for re-serving to local clients.
   *
-  * Communication with the remote process is serialized (send-then-read)
-  * via a Mutex to ensure correct request-response pairing.
+  * Communication with the remote process is serialized (send-then-read) via a
+  * Mutex to ensure correct request-response pairing.
   */
 object ProxyServer {
 
@@ -31,7 +31,7 @@ object ProxyServer {
     */
   def create(remote: McpTransport): Resource[IO, ProxyHandler] = {
     for {
-      mutex <- Resource.eval(Mutex[IO])
+      mutex      <- Resource.eval(Mutex[IO])
       remoteInfo <- Resource.eval(initialize(remote))
     } yield new ProxyHandler(remote, mutex, remoteInfo)
   }
@@ -46,16 +46,16 @@ object ProxyServer {
           Some(
             Json.obj(
               "protocolVersion" := "2024-11-05",
-              "capabilities" := Json.obj(),
-              "clientInfo" := Json.obj(
-                "name" := "mcp-proxy-scala",
+              "capabilities"    := Json.obj(),
+              "clientInfo"      := Json.obj(
+                "name"    := "mcp-proxy-scala",
                 "version" := "0.1.0"
               )
             )
           )
         )
       )
-      _ <- IO(scribe.debug("Waiting for initialize response"))
+      _        <- IO(scribe.debug("Waiting for initialize response"))
       response <- waitForResponse(remote, RequestId.NumberId(0))
       // Extract server name
       serverName = response match {
@@ -116,9 +116,11 @@ class ProxyHandler(
       case req: JsonRpcMessage.Request =>
         handleRequest(req).map(Some(_))
       case notif: JsonRpcMessage.Notification =>
-        mutex.lock.surround {
-          remote.send(notif)
-        }.as(None)
+        mutex.lock
+          .surround {
+            remote.send(notif)
+          }
+          .as(None)
       case _ =>
         IO.pure(None)
     }
@@ -137,7 +139,7 @@ class ProxyHandler(
         // Serialize: send request, then read response
         mutex.lock.surround {
           for {
-            _ <- remote.send(req.copy(id = remoteId))
+            _        <- remote.send(req.copy(id = remoteId))
             response <- waitForResponse(remoteId)
           } yield remapId(response, req.id)
         }

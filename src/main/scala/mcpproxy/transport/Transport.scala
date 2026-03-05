@@ -6,6 +6,7 @@ import mcpproxy.jsonrpc.JsonRpcMessage
 
 /** Bidirectional JSON-RPC transport abstraction. */
 trait McpTransport {
+
   /** Incoming message stream from the remote side. */
   def incoming: Stream[IO, JsonRpcMessage]
 
@@ -14,9 +15,9 @@ trait McpTransport {
 
   /** Read a single message from the remote side.
     *
-    * Default implementation pulls one element from `incoming`.
-    * Process-based transports override this with a direct blocking read
-    * to avoid concurrency issues on single-threaded runtimes.
+    * Default implementation pulls one element from `incoming`. Process-based
+    * transports override this with a direct blocking read to avoid concurrency
+    * issues on single-threaded runtimes.
     */
   def readOne: IO[JsonRpcMessage] = {
     incoming.head.compile.lastOrError

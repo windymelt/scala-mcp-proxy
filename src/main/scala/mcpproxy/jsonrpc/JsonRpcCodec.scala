@@ -23,7 +23,7 @@ object JsonRpcCodec {
 
   given Encoder[JsonRpcError] = Encoder.instance { e =>
     val base = Json.obj(
-      "code" := e.code,
+      "code"    := e.code,
       "message" := e.message
     )
     e.data match {
@@ -34,9 +34,9 @@ object JsonRpcCodec {
 
   given Decoder[JsonRpcError] = Decoder.instance { c =>
     for {
-      code <- c.downField("code").as[Int]
+      code    <- c.downField("code").as[Int]
       message <- c.downField("message").as[String]
-      data <- c.downField("data").as[Option[Json]]
+      data    <- c.downField("data").as[Option[Json]]
     } yield JsonRpcError(code, message, data)
   }
 
@@ -46,8 +46,8 @@ object JsonRpcCodec {
     case r: JsonRpcMessage.Request => {
       val base = Json.obj(
         "jsonrpc" := r.jsonrpc,
-        "id" := r.id,
-        "method" := r.method
+        "id"      := r.id,
+        "method"  := r.method
       )
       r.params match {
         case Some(p) => base.deepMerge(Json.obj("params" := p))
@@ -58,7 +58,7 @@ object JsonRpcCodec {
     case n: JsonRpcMessage.Notification => {
       val base = Json.obj(
         "jsonrpc" := n.jsonrpc,
-        "method" := n.method
+        "method"  := n.method
       )
       n.params match {
         case Some(p) => base.deepMerge(Json.obj("params" := p))
@@ -69,15 +69,15 @@ object JsonRpcCodec {
     case r: JsonRpcMessage.Response =>
       Json.obj(
         "jsonrpc" := r.jsonrpc,
-        "id" := r.id,
-        "result" := r.result
+        "id"      := r.id,
+        "result"  := r.result
       )
 
     case e: JsonRpcMessage.ErrorResponse =>
       Json.obj(
         "jsonrpc" := e.jsonrpc,
-        "id" := e.id,
-        "error" := e.error
+        "id"      := e.id,
+        "error"   := e.error
       )
   }
 
@@ -89,34 +89,34 @@ object JsonRpcCodec {
     */
   given Decoder[JsonRpcMessage] = Decoder.instance { c =>
     val hasMethod = c.downField("method").focus.isDefined
-    val hasId = c.downField("id").focus.exists(!_.isNull)
-    val hasError = c.downField("error").focus.isDefined
+    val hasId     = c.downField("id").focus.exists(!_.isNull)
+    val hasError  = c.downField("error").focus.isDefined
     val hasResult = c.downField("result").focus.isDefined
 
     if (hasMethod && hasId) {
       for {
         jsonrpc <- c.downField("jsonrpc").as[String]
-        id <- c.downField("id").as[RequestId]
-        method <- c.downField("method").as[String]
-        params <- c.downField("params").as[Option[Json]]
+        id      <- c.downField("id").as[RequestId]
+        method  <- c.downField("method").as[String]
+        params  <- c.downField("params").as[Option[Json]]
       } yield JsonRpcMessage.Request(jsonrpc, id, method, params)
     } else if (hasMethod && !hasId) {
       for {
         jsonrpc <- c.downField("jsonrpc").as[String]
-        method <- c.downField("method").as[String]
-        params <- c.downField("params").as[Option[Json]]
+        method  <- c.downField("method").as[String]
+        params  <- c.downField("params").as[Option[Json]]
       } yield JsonRpcMessage.Notification(jsonrpc, method, params)
     } else if (hasError) {
       for {
         jsonrpc <- c.downField("jsonrpc").as[String]
-        id <- c.downField("id").as[Option[RequestId]]
-        error <- c.downField("error").as[JsonRpcError]
+        id      <- c.downField("id").as[Option[RequestId]]
+        error   <- c.downField("error").as[JsonRpcError]
       } yield JsonRpcMessage.ErrorResponse(jsonrpc, id, error)
     } else if (hasResult) {
       for {
         jsonrpc <- c.downField("jsonrpc").as[String]
-        id <- c.downField("id").as[RequestId]
-        result <- c.downField("result").as[Json]
+        id      <- c.downField("id").as[RequestId]
+        result  <- c.downField("result").as[Json]
       } yield JsonRpcMessage.Response(jsonrpc, id, result)
     } else {
       Left(DecodingFailure("Unrecognized JSON-RPC message", c.history))

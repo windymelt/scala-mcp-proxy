@@ -41,9 +41,15 @@ object SseCodec {
             state.copy(emitted = None)
           }
         } else if (line.startsWith("data: ")) {
-          state.copy(dataLines = state.dataLines :+ line.drop(6), emitted = None)
+          state.copy(
+            dataLines = state.dataLines :+ line.drop(6),
+            emitted = None
+          )
         } else if (line.startsWith("data:")) {
-          state.copy(dataLines = state.dataLines :+ line.drop(5), emitted = None)
+          state.copy(
+            dataLines = state.dataLines :+ line.drop(5),
+            emitted = None
+          )
         } else if (line.startsWith("event: ")) {
           state.copy(currentEvent = Some(line.drop(7)), emitted = None)
         } else if (line.startsWith("event:")) {

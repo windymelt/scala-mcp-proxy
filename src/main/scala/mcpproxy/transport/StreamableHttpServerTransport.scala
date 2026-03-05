@@ -34,7 +34,8 @@ object StreamableHttpServerTransport {
                 case _ if acceptsSSE =>
                   handler.handle(msg).flatMap {
                     case Some(response) => {
-                      val event = SseEvent(Some("message"), response.asJson.noSpaces)
+                      val event =
+                        SseEvent(Some("message"), response.asJson.noSpaces)
                       val sseStream: Stream[IO, Byte] = Stream
                         .emit[IO, SseEvent](event)
                         .through(SseCodec.encode)

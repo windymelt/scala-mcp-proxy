@@ -29,7 +29,7 @@ class ConfigLoaderTest extends CatsEffectSuite {
     }"""
 
     for {
-      path <- withTempConfigFile(json)
+      path    <- withTempConfigFile(json)
       servers <- ConfigLoader.loadFromFile(path)
     } yield {
       assertEquals(servers.size, 2)
@@ -57,7 +57,7 @@ class ConfigLoaderTest extends CatsEffectSuite {
     }"""
 
     for {
-      path <- withTempConfigFile(json)
+      path    <- withTempConfigFile(json)
       servers <- ConfigLoader.loadFromFile(path)
     } yield {
       assertEquals(servers.size, 1)
@@ -70,7 +70,7 @@ class ConfigLoaderTest extends CatsEffectSuite {
     val json = """{"mcpServers": {}}"""
 
     for {
-      path <- withTempConfigFile(json)
+      path    <- withTempConfigFile(json)
       servers <- ConfigLoader.loadFromFile(path)
     } yield {
       assertEquals(servers, Map.empty[String, StdioServerParams])
@@ -88,10 +88,13 @@ class ConfigLoaderTest extends CatsEffectSuite {
     }"""
 
     for {
-      path <- withTempConfigFile(json)
+      path    <- withTempConfigFile(json)
       servers <- ConfigLoader.loadFromFile(path, Map("GLOBAL" -> "gval"))
     } yield {
-      assertEquals(servers("srv").env, Map("GLOBAL" -> "gval", "LOCAL" -> "val1"))
+      assertEquals(
+        servers("srv").env,
+        Map("GLOBAL" -> "gval", "LOCAL" -> "val1")
+      )
     }
   }
 }

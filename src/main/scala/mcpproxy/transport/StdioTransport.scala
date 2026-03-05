@@ -25,7 +25,9 @@ object StdioTransport {
           .evalMap { line =>
             IO.fromEither(
               jsonDecode[JsonRpcMessage](line).left.map(e =>
-                new RuntimeException(s"Failed to parse JSON-RPC message: ${e.getMessage}")
+                new RuntimeException(
+                  s"Failed to parse JSON-RPC message: ${e.getMessage}"
+                )
               )
             )
           }

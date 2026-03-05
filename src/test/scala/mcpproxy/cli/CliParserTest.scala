@@ -48,7 +48,8 @@ class CliParserTest extends CatsEffectSuite {
   }
 
   test("HTTP backend mode: no command returns error") {
-    val result = CliParser.parseEither(List("--http-backend", "http://localhost:3000"))
+    val result =
+      CliParser.parseEither(List("--http-backend", "http://localhost:3000"))
     assert(result.isLeft)
     val msg = result.left.toOption.get.getMessage
     assert(msg.contains("HTTP backend mode requires a command"))

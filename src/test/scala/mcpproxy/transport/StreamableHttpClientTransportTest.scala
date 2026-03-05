@@ -23,7 +23,8 @@ class StreamableHttpClientTransportTest extends CatsEffectSuite {
     io.circe.Json.obj()
   )
 
-  private val notification = JsonRpcMessage.notification("notifications/initialized")
+  private val notification =
+    JsonRpcMessage.notification("notifications/initialized")
 
   test("Mcp-Session-Id from response is sent in subsequent requests") {
     val sessionId = "test-session-123"
@@ -59,20 +60,24 @@ class StreamableHttpClientTransportTest extends CatsEffectSuite {
       .use { transport =>
         for {
           // First send: should NOT have session ID header
-          _ <- transport.send(initRequest)
+          _    <- transport.send(initRequest)
           req1 <- requestLog.take
-          _ <- IO(assertEquals(
-            req1.headers.get(CIString("mcp-session-id")),
-            None
-          ))
+          _    <- IO(
+            assertEquals(
+              req1.headers.get(CIString("mcp-session-id")),
+              None
+            )
+          )
 
           // Second send: should have session ID header from first response
-          _ <- transport.send(notification)
+          _    <- transport.send(notification)
           req2 <- requestLog.take
-          _ <- IO(assertEquals(
-            req2.headers.get(CIString("mcp-session-id")).map(_.head.value),
-            Some(sessionId)
-          ))
+          _    <- IO(
+            assertEquals(
+              req2.headers.get(CIString("mcp-session-id")).map(_.head.value),
+              Some(sessionId)
+            )
+          )
         } yield ()
       }
   }
